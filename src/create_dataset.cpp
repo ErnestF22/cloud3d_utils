@@ -167,15 +167,28 @@ int main(int argc, char** argv) {
     std::filesystem::create_directory(pathDirOut);
 
     rofl::getDirectoryFiles(dirIn, cloudFilenames);
+    int numFailed = 0;
     for (int i = 0; i < cloudFilenames.size(); ++i) {
+        // The readers append to the cloud: start every model from empty clouds
+        // (otherwise each model also contains the points of the previous ones)
+        cloudIn->clear();
+        cloudSampled->clear();
+        cloudOut->clear();
         int ret = cloud3d_utils::readCloud(cloudFilenames[i], *cloudIn);
-        if (ret >= 0) {
+        if (ret > 0) {
+            pcl::PointXYZ pmin, pmax;
+            pcl::getMinMax3D(*cloudIn, pmin, pmax);
+            float extent = std::max(pmax.x - pmin.x,
+                                    std::max(pmax.y - pmin.y, pmax.z - pmin.z));
+            std::cout << "processing \"" << cloudFilenames[i] << "\": read "
+                      << cloudIn->size() << " points, maximum extent " << extent
+                      << ", rescaled by " << (scale / extent) << std::endl;
             cloud3d_utils::rescaleCloud(cloudIn, scale, cloudSampled);
             cloudIn->swap(*cloudSampled);
             cloud3d_utils::sampleCloud(cloudIn, num, cloudSampled);
             std::cout << "processing \"" << cloudFilenames[i]
                       << "\": downsampled from " << cloudIn->size() << " to "
-                      << cloudOut->size() << " points" << std::endl;
+                      << cloudSampled->size() << " points" << std::endl;
             // std::swap(cloudIn, cloudOut);
 
             // Creates the first point cloud
@@ -193,9 +206,15 @@ int main(int argc, char** argv) {
                 createAndSave(cloudOut, cloudData, pathDirOut, rot360);
             }
         } else {
-            ARS_ERROR("Unupported cloud format for file \"" << cloudFilenames[i]
-                                                            << "\"")
+            ++numFailed;
+            ARS_ERROR("Cannot read points from file \"" << cloudFilenames[i]
+                      << "\" (unsupported format, or no vertex x, y, z of type float/double)")
         }
+    }
+    if (numFailed > 0) {
+        std::cerr << "*** WARNING: " << numFailed << " of " << cloudFilenames.size()
+                  << " input files could not be read: no clouds generated for them" << std::endl;
+        return 1;
     }
 
     return 0;
@@ -250,7 +269,7 @@ void createAndSave(cloud3d_utils::PointCloudType::Ptr& cloudOut,
         // cloudData.occlusionPerc,
         //                                  cloudOut);
         cloud3d_utils::CloudRandomTransformer::getInstance()
-            .addRandomPointsCloud(cloudOut, cloudData.occlusionPerc, cloudTmp);
+            .addRandomPointsCloud(cloudOut, cloudData.randPointPerc, cloudTmp);
         cloudOut->swap(*cloudTmp);
     }
     std::cout << "Saving output clouds in " << cloudData.formats.size()

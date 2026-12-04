@@ -1,0 +1,14 @@
+cloudOutNum 10
+dirIn ~/Datasets/stanford_original/
+dirOut ~/Datasets/gst_dataset
+formats .ply,.pcd,.csv
+noiseSigma 0.00
+num 200
+occlPerc 0.00
+outCsv 1
+outPcd 1
+outPly 1
+radius 0.001
+randPerc 0.0
+rot360 1
+transfMax 1.0

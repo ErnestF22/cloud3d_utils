@@ -70,6 +70,12 @@ int readPly(const std::string& filename, PointCloudType& cloud) {
     if (vertices) {
         std::cout << "\tRead " << vertices->count << " total vertices "
                   << std::endl;
+        if (vertices->t != tinyply::Type::FLOAT32 &&
+            vertices->t != tinyply::Type::FLOAT64) {
+            ROFL_ERR("vertex coordinates of \"" << filename
+                     << "\" are neither float nor double: not read");
+            return -1;
+        }
         if (vertices->t == tinyply::Type::FLOAT32) {
             std::vector<float> verts_floats(3 * vertices->count);
             const size_t numVerticesBytes = vertices->buffer.size_bytes();
